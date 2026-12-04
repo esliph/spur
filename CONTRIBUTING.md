@@ -130,18 +130,24 @@ discarded. If any run fails, the scenario fails with the runner's stderr.
 The user documentation follows [Diátaxis](https://diataxis.fr/): each page
 has one job.
 
-| File | Holds |
+| Path | Holds |
 | --- | --- |
 | `README.md` | what spur is, an example, install, and links to the rest |
-| `docs/tutorial.md` | a first Spurfile, step by step, for a new user |
-| `docs/how-to.md` | recipes for specific jobs |
-| `docs/reference.md` | the contract: syntax, flags, environment, exit codes |
-| `docs/explanation.md` | the design, its reasons and its costs |
+| `docs/README.md` | the index: every page, grouped by type, with a line on each |
+| `docs/tutorials/` | lessons for a new user; today one, a first Spurfile |
+| `docs/how-to/` | one recipe per page, each for a specific job |
+| `docs/reference/` | the contract: `spurfile.md`, `command-line.md`, `task-shell.md`, `exit-codes.md` |
+| `docs/explanation/` | the design, its reasons and its costs |
 | `CHANGELOG.md` | what each version changed; the source of the release notes |
 
-A behavior change updates `docs/reference.md` in the same commit, plus any
-other page that shows the changed behavior. A user-visible change also goes
-into `CHANGELOG.md`, under *Unreleased*.
+A page does one job. A reference page describes and does not justify: the
+reason for a rule goes in `docs/explanation/`, and steps to reach a goal go
+in `docs/how-to/`, linked from where they would otherwise be repeated. A new
+page is added to `docs/README.md` in the same commit.
+
+A behavior change updates the page of `docs/reference/` that describes it,
+in the same commit, plus any other page that shows the changed behavior. A
+user-visible change also goes into `CHANGELOG.md`, under *Unreleased*.
 
 Two lines are read by tools, so keep their exact form:
 

@@ -94,11 +94,12 @@ The runner is four sequential stages inside one file, in this order:
 
 ## Where things are documented
 
-- User-facing contract: `docs/reference.md`. A behavior change updates it in
-  the same commit, and `CHANGELOG.md` under *Unreleased*.
-- Design reasons and the accepted limitations: `docs/explanation.md`. A
-  "missing feature" listed under *What it costs* there is a decision, not a
-  gap.
+- User-facing contract: `docs/reference/` (the Spurfile, the command line,
+  the task shell, the exit codes). A behavior change updates the page that
+  describes it in the same commit, and `CHANGELOG.md` under *Unreleased*.
+- Design reasons and the accepted limitations: `docs/explanation/`. A
+  "missing feature" listed in `docs/explanation/trade-offs.md` is a
+  decision, not a gap.
 - Test harness, helpers, case naming, docs layout, release: `CONTRIBUTING.md`.
 - Everything in this repository is written in English, including commits and
   comments.

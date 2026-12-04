@@ -37,14 +37,13 @@ Tasks
 $ spur test -k login -vv
 ```
 
-What this shows:
+In this example:
 
-- **Arguments pass through.** `-k login -vv` reaches `pytest` as `"$@"`.
-- **One shell per task.** `cd` and variables persist across the body's
-  lines, and `set -e` stops at the first failure.
-- **No escaping.** spur expands nothing: `$IMAGE`, `$(date)` and `$$` reach
-  the shell as written.
-- **Tasks call tasks.** `spur build` inside a body runs the same runner.
+- `-k login -vv` reaches `pytest` as `"$@"`.
+- The whole body runs in one shell, so `cd` and variables persist from line
+  to line, and `set -e` stops at the first failure.
+- spur expands nothing: `$IMAGE` reaches the shell as written.
+- `spur build` inside a body runs another task.
 
 ## Install
 
@@ -62,29 +61,27 @@ $ spur -v
 spur 0.3.1
 ```
 
-To pin a version, replace `master` with a
-[tag](https://github.com/esliph/spur/tags). To let
-anyone who clones your repository run the tasks with no install, commit the
-runner next to the Spurfile and call it as `./spur`: see
-[Vendor spur into a repository](docs/how-to.md#vendor-spur-into-a-repository).
-
-On Windows, run spur from Git Bash, MSYS2, WSL or Cygwin.
+To pin a version, or to commit the runner into your repository so that a
+clone needs nothing installed, see
+[How to install spur](docs/how-to/install.md) and
+[How to vendor spur into a repository](docs/how-to/vendor.md). On Windows,
+run spur from Git Bash, MSYS2, WSL or Cygwin.
 
 ## Documentation
 
-| Page | Read it to |
+| Part | Read it to |
 | --- | --- |
-| [Tutorial](docs/tutorial.md) | write and run your first Spurfile, step by step |
-| [How-to guides](docs/how-to.md) | vendor spur, pass arguments, check in CI, debug a task, set up completion, move from make |
-| [Reference](docs/reference.md) | look up the Spurfile syntax, the flags, the environment variables and the exit codes |
-| [Explanation](docs/explanation.md) | understand why spur exists, how a task runs, and what the design costs |
+| [Tutorial](docs/tutorials/first-spurfile.md) | write and run your first Spurfile, step by step |
+| [How-to guides](docs/README.md#how-to-guides) | vendor spur, pass arguments, check in CI, debug a task, move from make |
+| [Reference](docs/README.md#reference) | look up the Spurfile syntax, the flags, the environment and the exit codes |
+| [Explanation](docs/README.md#explanation) | understand why spur exists, how a task runs, and what the design costs |
 
-`spur --help` prints the flags and exit codes.
+The [documentation index](docs/README.md) lists every page.
 
 ## Is spur for you?
 
-Use spur when you want make's shape (a file of named commands at the root of
-the repository) without make's gotchas, and you cannot or do not want to
+Use spur when you want make's shape, a file of named commands at the root
+of the repository, without make's gotchas, and you cannot or do not want to
 install a binary.
 
 Use something else when:
@@ -92,9 +89,10 @@ Use something else when:
 - **You build files from other files.** Use make or CMake. A spur task can
   call them.
 - **A binary is fine and you want more features.** `just` and Task have
-  declared parameters and run natively on Windows.
+  richer features and run natively on Windows.
 
-[Explanation](docs/explanation.md#what-it-costs) lists every trade-off.
+[What the design costs](docs/explanation/trade-offs.md) lists every
+trade-off.
 
 ## Contributing
 
