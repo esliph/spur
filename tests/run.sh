@@ -191,6 +191,17 @@ stop_status=
 trap 'interrupt 130' INT
 trap 'interrupt 143' TERM
 
+# exec_case NAME -- run case NAME in a subshell, from its own directory, with
+# stdin closed and all of its output in NAME.log; returns the case's status.
+exec_case() {
+  (
+    cd "$workdir/$1" || exit 1
+    . "$root/tests/lib.sh"
+    # shellcheck source=/dev/null
+    . "$root/tests/cases/$1.sh"
+  ) >"$workdir/$1.log" 2>&1 </dev/null
+}
+
 # run_case NAME -- run one case, leaving its output in NAME.log and, in
 # NAME.status, its exit status followed by its duration in milliseconds when
 # timing is on.
@@ -202,13 +213,7 @@ run_case() {
     start=$ms
   fi
 
-  (
-    cd "$workdir/$1" || exit 1
-    . "$root/tests/lib.sh"
-    # shellcheck source=/dev/null
-    . "$root/tests/cases/$1.sh"
-  ) >"$workdir/$1.log" 2>&1 </dev/null
-
+  exec_case "$1"
   rc=$?
   elapsed=
 

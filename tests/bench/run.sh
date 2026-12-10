@@ -89,6 +89,26 @@ measure_failed() {
   exit 1
 }
 
+# run_runner ARGS... -- run the runner with ARGS, its output discarded; a
+# failure fails the scenario.
+# shellcheck disable=SC2329  # called by measure, which only the scenarios call
+run_runner() {
+  "$shell_under_test" "$runner" "$@" >/dev/null 2>"$bench_errors" ||
+    measure_failed "$?" "$@"
+}
+
+# time_run ARGS... -- run_runner, timed: sets t to the milliseconds it took.
+# shellcheck disable=SC2329  # called by measure, which only the scenarios call
+time_run() {
+  now_ms
+  start=$ms
+
+  run_runner "$@"
+
+  now_ms
+  t=$((ms - start))
+}
+
 # measure ARGS... -- time the runner with ARGS: one warm-up run, then
 # $iterations timed runs. Leaves "RUNS MIN MEAN MAX" in the scenario's
 # result file.
@@ -99,8 +119,7 @@ measure() {
     exit 1
   fi
 
-  "$shell_under_test" "$runner" "$@" >/dev/null 2>"$bench_errors" ||
-    measure_failed "$?" "$@"
+  run_runner "$@"
 
   n=0
   min=
@@ -108,14 +127,7 @@ measure() {
   sum=0
 
   while [ "$n" -lt "$iterations" ]; do
-    now_ms
-    start=$ms
-
-    "$shell_under_test" "$runner" "$@" >/dev/null 2>"$bench_errors" ||
-      measure_failed "$?" "$@"
-
-    now_ms
-    t=$((ms - start))
+    time_run "$@"
 
     if [ -z "$min" ] || [ "$t" -lt "$min" ]; then min=$t; fi
     if [ "$t" -gt "$max" ]; then max=$t; fi
