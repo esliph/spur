@@ -8,13 +8,12 @@ build:
   spur deps
   echo building
 EOF
-
 cp "$runner" ./vendored-spur
 chmod +x ./vendored-spur
-
 # Invoked by a relative path, outside the PATH, from another directory.
 mkdir -p sub
 cd sub || fail "cannot enter sub"
+
 capture "$shell_under_test" ../vendored-spur build
 
 assert_status 0

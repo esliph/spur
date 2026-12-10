@@ -15,6 +15,7 @@ EOF
 
 # One name per line in file order: no header, no sections, no descriptions.
 run --names
+
 assert_status 0
 assert_stdout_is <<'EOF'
 build

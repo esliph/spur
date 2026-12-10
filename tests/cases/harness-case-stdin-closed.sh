@@ -13,5 +13,6 @@ EOT
 printf 'leaked\n' >input
 
 capture "$shell_under_test" fake/tests/run.sh <input
+
 assert_status 0
 assert_stdout_has 'ok   a-reads'

@@ -7,10 +7,10 @@ build:
 EOF
 
 run --check
+
 assert_status 0
 assert_stdout_is <<'EOF'
 EOF
 for marker in preamble-ran body-ran substitution-ran; do
-  [ -e "$marker" ] && fail "--check executed something: $marker exists"
+  if [ -e "$marker" ]; then fail "--check executed something: $marker exists"; fi
 done
-exit 0

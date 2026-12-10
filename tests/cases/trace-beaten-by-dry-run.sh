@@ -4,6 +4,7 @@ show:
 EOF
 
 run -n -x show
+
 assert_status 0
 assert_stdout_has 'set -x'
 # Printed, not executed: the echo never ran.

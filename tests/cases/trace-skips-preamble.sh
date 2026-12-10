@@ -7,6 +7,7 @@ show:
 EOF
 
 run -x show
+
 assert_status 0
 assert_stderr_lacks 'SECRET=preamble-value'
 assert_stderr_has '$ echo visible'

@@ -14,5 +14,6 @@ mint:
 EOF
 
 run lint
+
 assert_status 67
 assert_stderr_has 'spur: did you mean: hint, lints, list?'

@@ -13,6 +13,7 @@ EOF
 # The block loses "##" and one space; the rest, indentation included, is
 # printed as written. A bare "##" is a blank line. Nothing is executed.
 run --describe test
+
 assert_status 0
 assert_stdout_is <<'EOF'
 test: run the tests

@@ -5,6 +5,7 @@ show:
 EOF
 
 run show -k foo "two words" -vv
+
 assert_status 0
 assert_stdout_is <<'EOF'
 count=4

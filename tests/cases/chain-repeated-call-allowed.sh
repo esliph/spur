@@ -8,6 +8,7 @@ twice:
 EOF
 
 run twice
+
 assert_status 0
 assert_stdout_is <<'EOF'
 leaf

@@ -19,6 +19,7 @@ mkdir tmp
 
 capture env SPUR_BENCH_ITERATIONS=2 SPUR_TEST_TMPDIR="$PWD/tmp" \
   "$shell_under_test" fake/tests/bench/run.sh
+
 case $stderr in
   *'no sub-second clock'*)
     assert_status 69

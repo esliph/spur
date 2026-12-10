@@ -8,6 +8,7 @@ test: ## test it
 EOF
 
 run --list
+
 assert_status 0
 assert_stdout_has '  build   build it'
 assert_stdout_has '  test    test it'

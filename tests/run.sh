@@ -28,6 +28,7 @@ case $0 in
   */*) here=${0%/*} ;;
   *) here=. ;;
 esac
+
 root=$(cd "$here/.." && pwd)
 runner=$root/spur
 shell_under_test=${SPUR_TEST_SHELL:-sh}
@@ -43,6 +44,7 @@ if [ -n "${SPUR_TEST_JOBS:-}" ]; then
   positive_int SPUR_TEST_JOBS "$workers"
 else
   workers=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
+
   case $workers in
     '' | *[!0-9]* | 0*) workers=1 ;;
   esac
@@ -53,11 +55,13 @@ fi
 # exists.
 awk_cmd=${SPUR_TEST_AWK:-}
 awk_path=
+
 if [ -n "$awk_cmd" ]; then
   # Split on spaces on purpose: the value is a command and its words.
   # shellcheck disable=SC2086
   set -- $awk_cmd
   awk_path=$(command -v "$1" 2>/dev/null) || awk_path=
+
   case $awk_path in
     /*) ;;
     */*) awk_path=$PWD/$awk_path ;;
@@ -66,13 +70,16 @@ if [ -n "$awk_cmd" ]; then
       exit 64
       ;;
   esac
+
   shift
   awk_args=$*
 fi
 
 timing=
+
 if [ "${SPUR_TEST_TIMES:-}" = 1 ]; then
   detect_clock
+
   if [ -n "$clock" ]; then
     timing=1
   else
@@ -89,10 +96,12 @@ unset SPUR_BIN SPUR_ROOT SPUR_INVOCATION_DIR SPUR_TASK SPUR_STACK \
   SPUR_TEST_JOBS SPUR_TEST_TIMES SPUR_TEST_AWK
 
 select_names "$root/tests/cases" "$filter"
+
 if [ "$count" -eq 0 ]; then
   printf 'no test matches: %s\n' "$filter" >&2
   exit 64
 fi
+
 [ "$workers" -le "$count" ] || workers=$count
 
 # shellcheck disable=SC2317,SC2329  # invoked through the EXIT trap
@@ -126,11 +135,14 @@ descendants() {
     awk -v roots="$*" '
       { i = ($1 ~ /^[0-9]+$/) ? 1 : 2
         if ($i ~ /^[0-9]+$/ && $(i + 1) ~ /^[0-9]+$/) parent[$i] = $(i + 1) }
+
       END {
         n = split(roots, r, " ")
         for (k = 1; k <= n; k++) below[r[k]] = 1
+
         do {
           more = 0
+
           for (p in parent)
             if (!(p in below) && (parent[p] in below)) { below[p] = 1; more = 1; print p }
         } while (more)
@@ -150,6 +162,7 @@ stop_now() {
   # shellcheck disable=SC2046,SC2086
   kill $(descendants $pids) $pids 2>/dev/null
   wait
+
   exit "$1"
 }
 
@@ -167,11 +180,14 @@ stop_now() {
 # shellcheck disable=SC2317,SC2329  # invoked through the INT and TERM traps
 interrupt() {
   stop_status=$1
+
   trap 'stop_now 130' INT
   trap 'stop_now 143' TERM
   : >"$workdir/.stop"
 }
+
 stop_status=
+
 trap 'interrupt 130' INT
 trap 'interrupt 143' TERM
 
@@ -180,22 +196,27 @@ trap 'interrupt 143' TERM
 # timing is on.
 run_case() {
   mkdir "$workdir/$1"
+
   if [ -n "$timing" ]; then
     now_ms
     start=$ms
   fi
+
   (
     cd "$workdir/$1" || exit 1
     . "$root/tests/lib.sh"
     # shellcheck source=/dev/null
     . "$root/tests/cases/$1.sh"
   ) >"$workdir/$1.log" 2>&1 </dev/null
+
   rc=$?
   elapsed=
+
   if [ -n "$timing" ]; then
     now_ms
     elapsed=$((ms - start))
   fi
+
   printf '%s %s\n' "$rc" "$elapsed" >"$workdir/$1.status"
 }
 
@@ -204,42 +225,52 @@ run_case() {
 # cost about the same, so round-robin spreads each group over the workers.
 run_worker() {
   i=0
+
   # Case names are file names: no spaces, no glob characters.
   # shellcheck disable=SC2086
   for name in $names; do
     [ -d "$workdir" ] && [ ! -f "$workdir/.stop" ] || return 0
+
     if [ $((i % workers)) -eq "$1" ]; then
       run_case "$name"
     fi
+
     i=$((i + 1))
   done
 }
 
 pids=
 k=0
+
 while [ "$k" -lt "$workers" ]; do
   run_worker "$k" &
   pids="$pids $!"
   k=$((k + 1))
 done
+
 # wait with no operand returns 0 once every worker has exited, and more than
 # 128 when a trapped signal cuts it short; then the workers are still
 # running, so wait again.
 until wait; do :; done
+
 [ -z "$stop_status" ] || exit "$stop_status"
 
 passed=0
 failed=0
 slowest=
+
 # Case names are file names: no spaces, no glob characters.
 # shellcheck disable=SC2086
 for name in $names; do
   rc=
   elapsed=
+
   if [ -f "$workdir/$name.status" ]; then
     read -r rc elapsed <"$workdir/$name.status"
   fi
+
   suffix=${elapsed:+  ($elapsed ms)}
+
   if [ "$rc" = 0 ]; then
     passed=$((passed + 1))
     printf 'ok   %s%s\n' "$name" "$suffix"
@@ -248,6 +279,7 @@ for name in $names; do
     printf 'FAIL %s%s\n' "$name" "$suffix"
     sed 's/^/     /' "$workdir/$name.log"
   fi
+
   if [ -n "$elapsed" ]; then
     slowest="$slowest$elapsed $name
 "
@@ -256,13 +288,17 @@ done
 
 printf '\n%s passed, %s failed (shell: %s, jobs: %s%s)\n' \
   "$passed" "$failed" "$shell_under_test" "$workers" "${awk_cmd:+, awk: $awk_cmd}"
+
 if [ -n "$timing" ]; then
   printf '\nslowest:\n'
+
   printf '%s' "$slowest" | sort -rn | sed 5q | while read -r t n; do
     printf '%8s ms  %s\n' "$t" "$n"
   done
 fi
+
 if [ "$failed" -eq 0 ]; then
   exit 0
 fi
+
 exit 1

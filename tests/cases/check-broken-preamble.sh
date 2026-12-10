@@ -10,6 +10,7 @@ test:
 EOF
 
 run --check
+
 assert_status 65
 assert_stderr_has 'spur (preamble):'
 assert_stderr_lacks 'spur build:'

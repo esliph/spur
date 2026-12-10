@@ -6,5 +6,6 @@ deploy:
 EOF
 
 run dep
+
 assert_status 67
 assert_stderr_has 'spur: did you mean: deploy?'

@@ -5,7 +5,6 @@ install:
   echo root
   spur -C sub install
 EOF
-
 mkdir sub
 cat > sub/Spurfile <<'EOF'
 install:
@@ -13,6 +12,7 @@ install:
 EOF
 
 run install
+
 assert_status 0
 assert_stdout_is <<'EOF'
 root

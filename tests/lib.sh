@@ -1,7 +1,6 @@
 # Assertion helpers for the spur test suite.
 #
-# Sourced by tests/run.sh inside each case's own temporary directory. The
-# variables $root, $runner and $shell_under_test come from the harness.
+# Sourced by tests/run.sh inside each case's own temporary directory.
 # shellcheck disable=SC2154  # $root, $runner and $shell_under_test come from tests/run.sh
 
 fail() {
@@ -10,10 +9,10 @@ fail() {
   cat stdout 2>/dev/null
   printf -- '--- stderr ---\n'
   cat stderr 2>/dev/null
+
   exit 1
 }
 
-# Write ./Spurfile from stdin.
 spurfile() { cat > Spurfile; }
 
 # load_file FILE -- set $loaded to the contents of FILE with the read builtin,
@@ -22,6 +21,7 @@ spurfile() { cat > Spurfile; }
 load_file() {
   loaded=
   _nl=
+
   while IFS= read -r _line || [ -n "$_line" ]; do
     loaded=$loaded$_nl$_line
     _nl='
@@ -37,10 +37,12 @@ load_file() {
 capture() {
   "$@" >stdout 2>stderr
   status=$?
+
   load_file stdout
   stdout=$loaded
   load_file stderr
   stderr=$loaded
+
   return 0
 }
 
@@ -48,21 +50,21 @@ capture() {
 # at most SECONDS (default 20). Returns 1 when it never appears.
 wait_for() {
   _tries=0
+
   until [ -e "$1" ]; do
     _tries=$((_tries + 1))
     [ "$_tries" -le "${2:-20}" ] || return 1
+
     sleep 1
   done
 }
 
-# Run the runner under test; capture stdout, stderr and the exit status.
 run() { capture "$shell_under_test" "$runner" "$@"; }
 
 assert_status() {
   [ "$status" = "$1" ] || fail "expected exit status $1, got $status"
 }
 
-# Compare stdout with the heredoc given on stdin, byte for byte.
 assert_stdout_is() {
   cat > expected
   diff -u expected stdout || fail "stdout differs from expected"

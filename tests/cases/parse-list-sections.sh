@@ -14,6 +14,7 @@ rollback:
 EOF
 
 run --list
+
 assert_status 0
 assert_stdout_is <<EOF
 Spurfile: $PWD/Spurfile

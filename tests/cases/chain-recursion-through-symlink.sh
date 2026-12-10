@@ -5,10 +5,10 @@ spurfile <<'EOF'
 a:
   spur -C link a
 EOF
-
 ln -s . link 2>/dev/null
 if [ ! -L link ]; then exit 0; fi
 
 run a
+
 assert_status 68
 assert_stderr_has 'spur: recursion detected: a -> a'

@@ -6,6 +6,7 @@ hello: ## greet
 EOF
 
 run -n hello
+
 assert_status 0
 assert_stdout_is <<'EOF'
 set -e

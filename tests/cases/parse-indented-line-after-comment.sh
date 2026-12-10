@@ -9,5 +9,6 @@ build:
 EOF
 
 run --list
+
 assert_status 65
 assert_stderr_has 'Spurfile:4: indented line does not belong to any task'

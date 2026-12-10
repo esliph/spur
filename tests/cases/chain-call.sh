@@ -8,6 +8,7 @@ build:
 EOF
 
 run build
+
 assert_status 0
 assert_stdout_is <<'EOF'
 installing deps

@@ -9,7 +9,7 @@ EOF
 
 run --check ok
 assert_status 0
-[ -s stderr ] && fail "stderr is not empty"
+if [ -s stderr ]; then fail "stderr is not empty"; fi
 
 run --check broken
 assert_status 65

@@ -35,6 +35,7 @@ case $0 in
   */*) here=${0%/*} ;;
   *) here=. ;;
 esac
+
 root=$(cd "$here/../.." && pwd)
 runner=$root/spur
 shell_under_test=${SPUR_TEST_SHELL:-sh}
@@ -51,12 +52,14 @@ unset SPUR_BIN SPUR_ROOT SPUR_INVOCATION_DIR SPUR_TASK SPUR_STACK
 
 # This file sits among the scenarios but is not one.
 select_names "$root/tests/bench" "$filter" run
+
 if [ "$count" -eq 0 ]; then
   printf 'no benchmark matches: %s\n' "$filter" >&2
   exit 64
 fi
 
 detect_clock
+
 if [ -z "$clock" ]; then
   printf 'no sub-second clock: date +%%s%%N does not print nanoseconds here\n' >&2
   exit 69
@@ -78,9 +81,11 @@ mkdir -p "$workdir" || {
 # shellcheck disable=SC2317,SC2329  # called by measure, which the sourced scenarios call
 measure_failed() {
   code=$1
+
   shift
   printf 'measure %s: exited %s\n' "$*" "$code"
   cat "$bench_errors"
+
   exit 1
 }
 
@@ -93,28 +98,36 @@ measure() {
     printf 'measure called twice: one measurement per scenario\n'
     exit 1
   fi
+
   "$shell_under_test" "$runner" "$@" >/dev/null 2>"$bench_errors" ||
     measure_failed "$?" "$@"
+
   n=0
   min=
   max=0
   sum=0
+
   while [ "$n" -lt "$iterations" ]; do
     now_ms
     start=$ms
+
     "$shell_under_test" "$runner" "$@" >/dev/null 2>"$bench_errors" ||
       measure_failed "$?" "$@"
+
     now_ms
     t=$((ms - start))
+
     if [ -z "$min" ] || [ "$t" -lt "$min" ]; then min=$t; fi
     if [ "$t" -gt "$max" ]; then max=$t; fi
     sum=$((sum + t))
     n=$((n + 1))
   done
+
   printf '%s %s %s %s\n' "$n" "$min" "$((sum / n))" "$max" >"$bench_result"
 }
 
 width=0
+
 # Scenario names are file names: no spaces, no glob characters.
 # shellcheck disable=SC2086
 for name in $names; do
@@ -122,16 +135,20 @@ for name in $names; do
 done
 
 failed=0
+
 # Scenario names are file names: no spaces, no glob characters.
 # shellcheck disable=SC2086
 for name in $names; do
   bench_result=$workdir/$name.result
   bench_errors=$workdir/$name.errors
+
   mkdir "$workdir/$name"
+
   if (
     cd "$workdir/$name" || exit 1
     # shellcheck source=/dev/null
     . "$root/tests/bench/$name.sh"
+
     if [ ! -f "$bench_result" ]; then
       printf 'the scenario never called measure\n'
       exit 1
@@ -139,7 +156,9 @@ for name in $names; do
   ) >"$workdir/$name.log" 2>&1 </dev/null; then
     read -r runs min mean max <"$bench_result"
     label=$name
+
     while [ "${#label}" -lt "$width" ]; do label="$label "; done
+
     printf '%s  %3s runs   min %5s ms   mean %5s ms   max %5s ms\n' \
       "$label" "$runs" "$min" "$mean" "$max"
   else
@@ -150,7 +169,9 @@ for name in $names; do
 done
 
 printf '\nshell: %s, iterations: %s\n' "$shell_under_test" "$iterations"
+
 if [ "$failed" -eq 0 ]; then
   exit 0
 fi
+
 exit 1

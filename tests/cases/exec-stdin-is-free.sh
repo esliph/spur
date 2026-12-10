@@ -9,6 +9,7 @@ EOF
 
 printf 'from stdin\n' | "$shell_under_test" "$runner" read-line >stdout 2>stderr
 status=$?
+
 assert_status 0
 assert_stdout_is <<'EOF'
 got=[from stdin]
