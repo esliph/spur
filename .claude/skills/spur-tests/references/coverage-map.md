@@ -101,25 +101,29 @@ An unterminated heredoc, which `sh -n` itself accepts, is 65 with
 `here-document not terminated`, in a task and in the preamble
 (`check-unterminated-heredoc*`); with `-f` or `-C` the `-n` hint names the
 same Spurfile, double-quoted when its path needs it
-(`check-hint-keeps-spurfile`).
+(`check-hint-keeps-spurfile*`, `check-hint-quotes-spurfile`).
 
 **`harness-`** (17, refreshed 2026-09-25) — exact name beats substring,
 substring selects a group, selecting nothing is 64
-(`harness-selects-by-name`); `has`/`lacks` match literally, `capture` reloads
-the output (`harness-helpers-literal-match`); parallel output is alphabetical
-and identical to a serial run, with the workers proven to overlap
-(`harness-parallel-keeps-order`); a failure prints its indented log and exits
-1 (`harness-failure-reported`); `SPUR_TEST_JOBS` validation and cap
-(`harness-jobs-invalid`); the work dir is removed on pass and fail, with a
-space in its path (`harness-cleans-workdir`); stdin is closed
+(`harness-selects-by-name`, `harness-selects-by-substring`,
+`harness-selects-group`, `harness-selects-nothing`); `has`/`lacks` match
+literally, a failing one fails the case, `capture` reloads the output
+(`harness-helpers-literal-match`, `harness-helpers-failing-assertion`,
+`harness-helpers-capture-replaces`); parallel output is alphabetical and
+identical to a serial run, with the workers proven to overlap
+(`harness-parallel-keeps-order`, `harness-serial-keeps-order`); a failure prints its indented log and exits
+1 (`harness-failure-reported`); `SPUR_TEST_JOBS` validation, empty and cap
+(`harness-jobs-invalid`, `harness-jobs-empty`, `harness-jobs-capped`); the
+work dir is removed on pass and fail, with a space in its path
+(`harness-cleans-workdir`, `harness-cleans-workdir-after-failure`); stdin is closed
 (`harness-case-stdin-closed`); TERM lets the case in progress finish, starts
 no other and cleans up (`harness-interrupt-stops-workers`); a second TERM
 exits 143 and kills the case in progress and everything it runs, not only
 the workers (`harness-interrupt-twice-stops-workers`, which waits for the
 harness's `.stop` file before the second signal instead of sleeping, and goes
 red against a harness that kills only the workers); a filter with a slash selects
-nothing (`harness-filter-with-slash`); `SPUR_TEST_AWK` picks the awk
-(`harness-awk-selects-implementation`); timings with a clock, the notice
+nothing (`harness-filter-with-slash`); `SPUR_TEST_AWK` picks the awk, and one not found is 64
+(`harness-awk-selects-implementation`, `harness-awk-not-found`); timings with a clock, the notice
 without one, and no leak of the controls into cases (`harness-times`,
 `harness-times-without-clock`); the benchmark harness fails on a failing or
 measure-less scenario, refuses a bad filter, bad iterations and a missing

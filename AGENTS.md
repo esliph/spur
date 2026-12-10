@@ -87,7 +87,7 @@ The runner is four sequential stages inside one file, in this order:
 - **Exported environment:** `SPUR_BIN`, `SPUR_ROOT` (= task working dir),
   `SPUR_INVOCATION_DIR`, `SPUR_TASK`, `SPUR_STACK`.
 - **Runner variables start with `spur_` or `SPUR_`**, loop variables and
-  function temporaries included (`exec-caller-environment-kept` scans the
+  function temporaries included (`exec-runner-variables-namespaced` scans the
   runner for stray names).
 - **No new processes.** The runner may start `sh`, `awk` and `cat` only
   (`exec-minimal-path`).

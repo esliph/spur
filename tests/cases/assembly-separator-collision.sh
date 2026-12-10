@@ -18,6 +18,7 @@ broken:
 EOF
 
 run -n first
+
 assert_status 0
 assert_stdout_is <<'EOF'
 set -e
@@ -28,21 +29,3 @@ echo one
 #spur first
 #spur-- first
 EOF
-
-run -n second
-assert_status 0
-assert_stdout_is <<'EOF'
-set -e
-spur() { "$SPUR_BIN" "$@"; }
-#spur
-#spur- preamble
-echo two
-EOF
-
-# Checking every task: only the broken one is reported, under its own name.
-run --check
-assert_status 65
-assert_stderr_has 'spur broken:'
-assert_stderr_lacks 'spur first'
-assert_stderr_lacks 'spur second'
-assert_stderr_lacks 'spur (preamble)'

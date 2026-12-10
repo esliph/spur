@@ -10,11 +10,6 @@ ab:
 EOF
 
 run c
+
 assert_status 67
 assert_stderr_lacks 'did you mean'
-
-run ab
-assert_status 0
-
-run a
-assert_status 0

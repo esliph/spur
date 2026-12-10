@@ -202,7 +202,7 @@ nothing.
 - **The runner's variables start with `spur_` or `SPUR_`**, loop variables
   and function temporaries included. The task inherits the runner's
   environment, so any other name would overwrite one the caller exported
-  (`exec-caller-environment-kept` scans for that).
+  (`exec-runner-variables-namespaced` scans for that).
 - **Every behavior change comes with a test.**
 - **LF line endings.** `.gitattributes` forces them; CRLF breaks the shebang
   and every heredoc.

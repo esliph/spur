@@ -1,7 +1,5 @@
-run -f
-assert_status 64
-assert_stderr_has 'spur: option -f requires an argument'
-
-run -C
-assert_status 64
-assert_stderr_has 'spur: option -C requires an argument'
+for flag in -f -C; do
+  run "$flag"
+  assert_status 64
+  assert_stderr_has "spur: option $flag requires an argument"
+done
