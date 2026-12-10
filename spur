@@ -171,13 +171,10 @@ function dist(a, b,   la, lb, i, j, c, v, d) {
   return d[la, lb]
 }
 
-# Report an unknown "want", with up to three close task names: within a
-# third of its length in edits (none below three characters), or starting
-# with it. Closest first, then file order.
-function unknown(   w, lim, i, j, k, n, best, out, cand, cd, used) {
-  printf "unknown task: %s\n", want
-
-  w = tolower(want); lim = int(length(w) / 3)
+# The tasks close to w, in cand[1..n], with the distance of task i in cd[i]:
+# within lim edits, or starting with w when it has two characters or more.
+# Returns n.
+function candidates(w, lim, cand, cd,   i, k, n) {
   n = 0
 
   for (i = 1; i <= nt; i++) {
@@ -188,6 +185,12 @@ function unknown(   w, lim, i, j, k, n, best, out, cand, cd, used) {
     }
   }
 
+  return n
+}
+
+# Up to three of the n candidates, closest first, then file order, joined by
+# commas.
+function closest(cand, cd, n,   k, j, best, out, used) {
   out = ""
 
   for (k = 1; k <= 3; k++) {
@@ -201,6 +204,19 @@ function unknown(   w, lim, i, j, k, n, best, out, cand, cd, used) {
     used[best] = 1
     out = out (out == "" ? "" : ", ") tname[best]
   }
+
+  return out
+}
+
+# Report an unknown "want", with up to three close task names: within a
+# third of its length in edits (none below three characters), or starting
+# with it.
+function unknown(   w, n, out, cand, cd) {
+  printf "unknown task: %s\n", want
+
+  w = tolower(want)
+  n = candidates(w, int(length(w) / 3), cand, cd)
+  out = closest(cand, cd, n)
 
   if (out != "") printf "did you mean: %s?\n", out
 
@@ -234,68 +250,75 @@ function dedent(t,   nb, i, pfx, first, n) {
 
 BEGIN { started = 0; in_body = 0; capturing = 0; found = 0; npre = 0; nt = 0; ns = 0; nd = 0; dend = -1; maxlen = 0; cursec = "Tasks" }
 
+function blank_line(line) {
+  if (in_body) { if (capturing) body[nt, ++bn[nt]] = line }
+  else if (!started) pre[++npre] = line
+}
+
+function indented_line(line) {
+  if (in_body) { if (capturing) body[nt, ++bn[nt]] = line; return }
+  if (!started) { pre[++npre] = line; return }
+
+  err("indented line does not belong to any task")
+}
+
+function section_line(line) {
+  cursec = substr(line, 4); sub(/^[ \t]+/, "", cursec); sub(/[ \t]+$/, "", cursec)
+  if (cursec == "") cursec = "Tasks"
+}
+
+# A ## line starts a new block unless it follows the previous one.
+function doc_line(line,   t) {
+  if (dend != NR - 1) nd = 0
+
+  t = substr(line, 3); sub(/^ /, "", t)
+  doc[++nd] = t; dend = NR
+}
+
+function comment_line(line) {
+  in_body = 0; capturing = 0
+  if (!started) pre[++npre] = line
+}
+
+function header_line(line,   colon, name, rest, h, lead, desc, i) {
+  colon = index(line, ":")
+  name = substr(line, 1, colon - 1)
+  rest = substr(line, colon + 1)
+  h = index(rest, "##")
+
+  if (h > 0) { lead = substr(rest, 1, h - 1); desc = substr(rest, h + 2) }
+  else { lead = rest; desc = "" }
+
+  if (lead ~ /[^ \t]/) err("task header takes no prerequisites: " name)
+
+  sub(/^[ \t]+/, "", desc); sub(/[ \t]+$/, "", desc)
+
+  if (name in seen) err("duplicate task: " name)
+
+  seen[name] = 1
+  tname[++nt] = name; tdesc[nt] = desc; tsec[nt] = cursec
+  if (length(name) > maxlen) maxlen = length(name)
+  started = 1; in_body = 1
+  capturing = (mode == "sections" && (want == "" || name == want))
+  if (capturing) { found = 1; sel[++ns] = nt; bn[nt] = 0 }
+
+  if (mode == "describe" && name == want) {
+    found = 1; wdesc = desc; wnd = 0
+    if (dend == NR - 1) for (i = 1; i <= nd; i++) wdoc[++wnd] = doc[i]
+  }
+}
+
 {
   line = $0
 
   sub(/\r$/, "", line)
 
-  if (line ~ /^[ \t]*$/) {
-    if (in_body) { if (capturing) body[nt, ++bn[nt]] = line }
-    else if (!started) pre[++npre] = line
-    next
-  }
-
-  if (line ~ /^[ \t]/) {
-    if (in_body) { if (capturing) body[nt, ++bn[nt]] = line; next }
-    if (!started) { pre[++npre] = line; next }
-
-    err("indented line does not belong to any task")
-  }
-
-  if (line ~ /^##@/) {
-    cursec = substr(line, 4); sub(/^[ \t]+/, "", cursec); sub(/[ \t]+$/, "", cursec)
-    if (cursec == "") cursec = "Tasks"
-  }
-
-  if (line ~ /^##([^#@]|$)/) {
-    if (dend != NR - 1) nd = 0
-
-    t = substr(line, 3); sub(/^ /, "", t)
-    doc[++nd] = t; dend = NR
-  }
-
-  if (line ~ /^#/) { in_body = 0; capturing = 0; if (!started) pre[++npre] = line; next }
-
-  if (line ~ /^[A-Za-z0-9_.-]+:/) {
-    colon = index(line, ":")
-    name = substr(line, 1, colon - 1)
-    rest = substr(line, colon + 1)
-    h = index(rest, "##")
-
-    if (h > 0) { lead = substr(rest, 1, h - 1); desc = substr(rest, h + 2) }
-    else { lead = rest; desc = "" }
-
-    if (lead ~ /[^ \t]/) err("task header takes no prerequisites: " name)
-
-    sub(/^[ \t]+/, "", desc); sub(/[ \t]+$/, "", desc)
-
-    if (name in seen) err("duplicate task: " name)
-
-    seen[name] = 1
-    tname[++nt] = name; tdesc[nt] = desc; tsec[nt] = cursec
-    if (length(name) > maxlen) maxlen = length(name)
-    started = 1; in_body = 1
-    capturing = (mode == "sections" && (want == "" || name == want))
-    if (capturing) { found = 1; sel[++ns] = nt; bn[nt] = 0 }
-
-    if (mode == "describe" && name == want) {
-      found = 1; wdesc = desc; wnd = 0
-      if (dend == NR - 1) for (i = 1; i <= nd; i++) wdoc[++wnd] = doc[i]
-    }
-
-    next
-  }
-
+  if (line ~ /^[ \t]*$/) { blank_line(line); next }
+  if (line ~ /^[ \t]/) { indented_line(line); next }
+  if (line ~ /^##@/) section_line(line)
+  if (line ~ /^##([^#@]|$)/) doc_line(line)
+  if (line ~ /^#/) { comment_line(line); next }
+  if (line ~ /^[A-Za-z0-9_.-]+:/) { header_line(line); next }
   if (!started) { pre[++npre] = line; next }
 
   err("syntax error: expected a task header")
@@ -643,6 +666,19 @@ check_task() {
   fi
 }
 
+# stack_frame -- sets spur_frame to this run's frame of SPUR_STACK, one line:
+# the task name, a space, and the Spurfile's physical path, so that a task of
+# the same name in another Spurfile is not taken for a recursion, and a
+# symlink does not hide one. A task name has no space, so the first one ends
+# it. The directory goes through cd -P rather than pwd -P, which would need a
+# subshell.
+stack_frame() {
+  cd -P . || die 66 "cannot enter $SPUR_ROOT"
+  spur_frame="$spur_task $PWD/${SPUR_FILE##*/}"
+
+  cd "$SPUR_ROOT" || die 66 "cannot enter $SPUR_ROOT"
+}
+
 # check_tasks [TASK] -- check the preamble on its own first, so that a broken
 # preamble is reported once instead of once per task; then TASK, or every
 # task in file order. The parser runs once, whatever the number of tasks.
@@ -694,28 +730,17 @@ fi
 
 SPUR_TASK=$spur_task
 
-# A frame of SPUR_STACK is one line: the task name, a space, and the
-# Spurfile's physical path, so that a task of the same name in another
-# Spurfile is not taken for a recursion, and a symlink does not hide one. A
-# task name has no space, so the first one ends it. The directory goes
-# through cd -P rather than pwd -P, which would need a subshell.
-cd -P . || die 66 "cannot enter $SPUR_ROOT"
-spur_frame="$spur_task $PWD/${SPUR_FILE##*/}"
+stack_frame
 
-cd "$SPUR_ROOT" || die 66 "cannot enter $SPUR_ROOT"
-
-spur_nl='
-'
-
-case "$spur_nl${SPUR_STACK:-}$spur_nl" in
-  *"$spur_nl$spur_frame$spur_nl"*)
+case "$SPUR_NL${SPUR_STACK:-}$SPUR_NL" in
+  *"$SPUR_NL$spur_frame$SPUR_NL"*)
     spur_chain=
-    spur_rest=$SPUR_STACK$spur_nl
+    spur_rest=$SPUR_STACK$SPUR_NL
 
     while [ -n "$spur_rest" ]; do
-      spur_line=${spur_rest%%"$spur_nl"*}
+      spur_line=${spur_rest%%"$SPUR_NL"*}
       spur_chain="$spur_chain${spur_line%% *} -> "
-      spur_rest=${spur_rest#*"$spur_nl"}
+      spur_rest=${spur_rest#*"$SPUR_NL"}
     done
 
     die 68 "recursion detected: $spur_chain$spur_task"
@@ -732,7 +757,7 @@ if [ -n "$spur_dry_opt" ]; then
   exit 0
 fi
 
-SPUR_STACK=${SPUR_STACK:+$SPUR_STACK$spur_nl}$spur_frame
+SPUR_STACK=${SPUR_STACK:+$SPUR_STACK$SPUR_NL}$spur_frame
 export SPUR_BIN SPUR_ROOT SPUR_INVOCATION_DIR SPUR_TASK SPUR_STACK
 
 exec sh -c "$spur_script" "spur $spur_task" "$@"
