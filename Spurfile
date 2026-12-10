@@ -91,41 +91,87 @@ release-notes: ## print the release notes of a version
 ##   spur release 0.3.0
 release: ## prepare a release and open its pull request
   version=${1:?usage: spur release X.Y.Z}
+
   fail() { printf 'spur release: %s\n' "$*" >&2; exit 1; }
   step() { printf 'spur release: %s\n' "$*"; }
 
+  # Sets current to the runner's version.
+  check_version() {
+    printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' ||
+      fail "$version is not X.Y.Z"
+
+    current=$(sh spur -v)
+    current=${current#spur }
+
+    awk -v a="$current" -v b="$version" 'BEGIN {
+      split(a, x, "."); split(b, y, ".")
+      for (i = 1; i <= 3; i++) if (y[i] + 0 != x[i] + 0) exit y[i] + 0 < x[i] + 0
+
+      exit 1
+    }' || fail "$version does not follow the current version, $current"
+  }
+
+  check_branch() {
+    [ "$(git rev-parse --abbrev-ref HEAD)" = develop ] ||
+      fail "a release is cut from develop"
+    [ -z "$(git status --porcelain)" ] ||
+      fail "the working tree has uncommitted changes"
+  }
+
+  check_origin() {
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/develop)" ] ||
+      fail "develop and origin/develop differ"
+    if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+      fail "v$version is already tagged"
+    fi
+    awk '
+      /^## \[/ { on = $0 == "## [Unreleased]"; next }
+      /^\[[^]]*\]: / { next }
+      on && NF { found = 1 }
+      END { exit !found }' CHANGELOG.md ||
+      fail "CHANGELOG.md has nothing under Unreleased"
+  }
+
+  set_version() {
+    # cat, not mv, so the runner keeps its execute bit.
+    sed "s/^SPUR_VERSION=.*/SPUR_VERSION=$version/" spur > spur.new
+    cat spur.new > spur && rm spur.new
+    sed "s/^spur $current\$/spur $version/" README.md > README.md.new
+    mv README.md.new README.md
+  }
+
+  release_changelog() {
+    awk -v v="$version" -v prev="$current" -v date="$(date +%Y-%m-%d)" \
+        -v repo="$REPO" '
+      $0 == "## [Unreleased]" { print; print ""; print "## [" v "] - " date; next }
+
+      index($0, "[Unreleased]: ") == 1 {
+        print "[Unreleased]: " repo "/compare/v" v "...HEAD"
+        print "[" v "]: " repo "/compare/v" prev "...v" v
+
+        next
+      }
+
+      { print }' CHANGELOG.md > CHANGELOG.md.new
+
+    mv CHANGELOG.md.new CHANGELOG.md
+  }
+
+  check_version_set() {
+    [ "$(sh spur -v)" = "spur $version" ] || fail "the runner still says $(sh spur -v)"
+    # What cli-version-matches-readme checks, without starting the harness.
+    grep -qxF "spur $version" README.md || fail "README.md does not show spur $version"
+
+    spur release-notes "$version" >/dev/null
+  }
+
   step "checking $version against the repository"
-  printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' ||
-    fail "$version is not X.Y.Z"
-
-  current=$(sh spur -v)
-  current=${current#spur }
-
-  awk -v a="$current" -v b="$version" 'BEGIN {
-    split(a, x, "."); split(b, y, ".")
-    for (i = 1; i <= 3; i++) if (y[i] + 0 != x[i] + 0) exit y[i] + 0 < x[i] + 0
-
-    exit 1
-  }' || fail "$version does not follow the current version, $current"
-  [ "$(git rev-parse --abbrev-ref HEAD)" = develop ] ||
-    fail "a release is cut from develop"
-  [ -z "$(git status --porcelain)" ] ||
-    fail "the working tree has uncommitted changes"
+  check_version
+  check_branch
 
   step "fetching develop and the tags from origin"
   git fetch --quiet --tags origin develop
-
-  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/develop)" ] ||
-    fail "develop and origin/develop differ"
-  if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-    fail "v$version is already tagged"
-  fi
-  awk '
-    /^## \[/ { on = $0 == "## [Unreleased]"; next }
-    /^\[[^]]*\]: / { next }
-    on && NF { found = 1 }
-    END { exit !found }' CHANGELOG.md ||
-    fail "CHANGELOG.md has nothing under Unreleased"
+  check_origin
 
   # Neither lint nor the tests: shellcheck may be missing here, a run of
   # the suite takes the better part of a minute, and the release job on
@@ -134,32 +180,9 @@ release: ## prepare a release and open its pull request
   spur --check
 
   step "setting the version to $version"
-  # cat, not mv, so the runner keeps its execute bit.
-  sed "s/^SPUR_VERSION=.*/SPUR_VERSION=$version/" spur > spur.new
-  cat spur.new > spur && rm spur.new
-  sed "s/^spur $current\$/spur $version/" README.md > README.md.new
-  mv README.md.new README.md
-
-  awk -v v="$version" -v prev="$current" -v date="$(date +%Y-%m-%d)" \
-      -v repo="$REPO" '
-    $0 == "## [Unreleased]" { print; print ""; print "## [" v "] - " date; next }
-
-    index($0, "[Unreleased]: ") == 1 {
-      print "[Unreleased]: " repo "/compare/v" v "...HEAD"
-      print "[" v "]: " repo "/compare/v" prev "...v" v
-
-      next
-    }
-
-    { print }' CHANGELOG.md > CHANGELOG.md.new
-
-  mv CHANGELOG.md.new CHANGELOG.md
-
-  [ "$(sh spur -v)" = "spur $version" ] || fail "the runner still says $(sh spur -v)"
-  # What cli-version-matches-readme checks, without starting the harness.
-  grep -qxF "spur $version" README.md || fail "README.md does not show spur $version"
-
-  spur release-notes "$version" >/dev/null
+  set_version
+  release_changelog
+  check_version_set
 
   step "committing chore(release): $version"
   git commit --quiet -am "chore(release): $version"
