@@ -35,6 +35,8 @@ db-reset: ## recreate the database
 
 - A line that matches `^[A-Za-z0-9_.-]+:` opens a task. A name may contain
   letters, digits, `_`, `-` and `.` (`db-reset`, `docker.build`).
+- A name cannot start with `-` (65): on the command line, a word that starts
+  with `-` is a runner flag, so such a task could never be called.
 - A header takes no prerequisites. `build: deps` is an error (65). To run
   another task, call `spur deps` from the body.
 - `## text` after the colon is the task's description. `--list` shows it.
@@ -47,6 +49,10 @@ db-reset: ## recreate the database
 - Before the body runs, spur removes the longest leading whitespace that
   all its non-blank lines share. Nested `if`, `for` and heredocs keep their
   relative shape.
+- At least one line must be indented by exactly that shared whitespace. A
+  body that indents one line with a tab and another with spaces shares no
+  whitespace, and is an error (65: `task body mixes tabs and spaces in its
+  indentation`).
 - A blank line belongs to the body. Only a line with content at column zero
   ends it. That line must be a task header or a comment; any other line is
   an error (65: `expected a task header`).
@@ -59,6 +65,9 @@ db-reset: ## recreate the database
 - Everything before the first task header is the preamble.
 - The preamble runs at the start of every task, before the body. Put
   variables, functions and `.` includes there.
+- The preamble is not dedented, and a line at column zero that looks like
+  `name:` opens a task, even inside a heredoc. Indent a heredoc's lines in
+  the preamble with tabs and open it with `<<-`, which strips them.
 
 ### Comments, long help and sections
 
@@ -187,6 +196,9 @@ without running.
 4. spur changes to the directory that holds the Spurfile. Every task runs
    there.
 
+A relative `-C DIR` or `-f FILE` is relative to the current directory. An
+exported `CDPATH` does not change that, and the task still inherits it.
+
 ## The task shell
 
 spur builds one script and runs it with:
@@ -217,7 +229,7 @@ Consequences:
 - A task that is already running, for the same Spurfile, cannot be called
   again from inside its own chain (68). The same task called twice in
   sequence is allowed, and so is a task of the same name in another
-  Spurfile.
+  Spurfile. A dry run, `spur -n <task>`, runs nothing and is always allowed.
 
 ## Environment variables
 
@@ -256,6 +268,9 @@ malformed Spurfile to the caller.
 - A parse error names the file and line: `spur: Spurfile:1: task header takes
   no prerequisites: build`.
 - An unknown task suggests up to three close names.
+- When awk itself fails, for instance when it is not on `PATH`, spur prints
+  `spur: the parser failed: awk exited with status N` and exits with awk's
+  status.
 - Errors from the task shell are labelled with the task:
   `spur build: line 3: ...`. The line counts lines of the assembled script;
   `spur -n build` shows it.

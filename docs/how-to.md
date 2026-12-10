@@ -279,7 +279,7 @@ line, nothing else.
 | make | spur |
 | --- | --- |
 | `make <target>` | `spur <task>` |
-| mandatory TAB | any indentation; spaces are the convention |
+| mandatory TAB | any indentation; spaces are the convention, and a task does not mix tab-indented and space-indented lines |
 | one shell per recipe line | one shell for the whole body: `cd` and variables persist |
 | `$$` to escape `$` | write `$`; spur expands nothing |
 | `.PHONY` | every task is phony |
