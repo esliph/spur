@@ -74,8 +74,8 @@ The runner is four sequential stages inside one file, in this order:
   body's non-blank lines (`cprefix`), so nested `if`/`for`/heredocs keep
   their shape. The parser tracks that prefix while it reads (`track_indent`)
   and refuses a body where no line sits exactly at it: mixed tabs and
-  spaces, which would leave a heredoc terminator off column zero. Blank lines inside a body belong to it; only content at column
-  zero ends it.
+  spaces, which would leave a heredoc terminator off column zero. Blank
+  lines inside a body belong to it; only content at column zero ends it.
 - **Flag/argument split.** The first word not starting with `-` is the task
   name; everything after it is the task's, untouched. Short flags are not
   groupable on purpose.
@@ -96,11 +96,12 @@ The runner is four sequential stages inside one file, in this order:
 
 ## Where things are documented
 
-- User-facing contract: `docs/reference.md`. A behavior change updates it in
-  the same commit, and `CHANGELOG.md` under *Unreleased*.
-- Design reasons and the accepted limitations: `docs/explanation.md`. A
-  "missing feature" listed under *What it costs* there is a decision, not a
-  gap.
+- User-facing contract: `docs/reference/` (the Spurfile, the command line,
+  the task shell, the exit codes). A behavior change updates the page that
+  describes it in the same commit, and `CHANGELOG.md` under *Unreleased*.
+- Design reasons and the accepted limitations: `docs/explanation/`. A
+  "missing feature" listed in `docs/explanation/trade-offs.md` is a
+  decision, not a gap.
 - Test harness, helpers, case naming, docs layout, release: `CONTRIBUTING.md`.
 - Everything in this repository is written in English, including commits and
   comments.
