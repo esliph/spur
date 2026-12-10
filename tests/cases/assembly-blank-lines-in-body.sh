@@ -9,6 +9,7 @@ other:
 EOF
 
 run -n gapped
+
 assert_status 0
 assert_stdout_is <<'EOF'
 set -e

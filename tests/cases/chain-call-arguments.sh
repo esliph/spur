@@ -7,6 +7,7 @@ check:
 EOF
 
 run check
+
 assert_status 0
 assert_stdout_is <<'EOF'
 lint args=[--fix]

@@ -13,6 +13,7 @@ EOF
 printf ':\n' >fake/tests/cases/b-two.sh
 
 capture env SPUR_TEST_TIMES=1 SPUR_TEST_JOBS=2 "$shell_under_test" fake/tests/run.sh
+
 assert_status 0
 case $stderr in
   *'timings unavailable'*)

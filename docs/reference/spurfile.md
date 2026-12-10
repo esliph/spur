@@ -44,6 +44,9 @@ NAME: [## DESCRIPTION]
 - A line at column zero that matches `^[A-Za-z0-9_.-]+:` is a task header.
 - `NAME` is made of letters, digits, `_`, `-` and `.`: `db-reset`,
   `docker.build`, `test_unit`.
+- `NAME` cannot start with `-`: on the command line a word that starts with
+  `-` is a runner flag, so such a task could never be called. Its header
+  exits 65.
 - After the colon, only whitespace and an optional `## DESCRIPTION` are
   allowed. Anything else is an error: `build: deps` exits 65.
 - `DESCRIPTION` is the text after `##`, trimmed. `--list` and `--describe`
@@ -61,6 +64,9 @@ NAME: [## DESCRIPTION]
 - Before the body runs, spur removes the longest leading whitespace that
   all its non-blank lines share. Lines indented deeper keep the extra
   indentation.
+- At least one non-blank line must be indented by exactly that shared
+  whitespace. A body that indents one line with a tab and another with
+  spaces shares none, and exits 65.
 - A line at column zero after a body must be a task header or a comment.
   Any other line exits 65.
 - A comment at column zero ends the body. An indented line after it, before
@@ -105,6 +111,9 @@ by `spur --check` as `here-document not terminated`.
 - The preamble runs at the start of every task, before the body, in the
   same shell.
 - Lines in the preamble may start at column zero or be indented.
+- The preamble is not dedented, and a line at column zero that looks like a
+  task header opens a task, even inside a heredoc. Indent a heredoc's lines
+  in the preamble with tabs and open it with `<<-`, which strips them.
 - The `##` long help of the first task stands before its header, so it is
   part of the preamble and appears in `spur -n`.
 
@@ -158,6 +167,8 @@ spur: Spurfile:4: task header takes no prerequisites: build
 | Message | Cause |
 | --- | --- |
 | `task header takes no prerequisites: NAME` | Text other than `## DESCRIPTION` after a header's colon. |
+| `task name cannot start with a dash: NAME` | A header whose name starts with `-`. |
+| `task body mixes tabs and spaces in its indentation: NAME` | No body line is indented by exactly the whitespace all of them share. Reported at the header's line. |
 | `duplicate task: NAME` | A second header with the same name. |
 | `syntax error: expected a task header` | After the first task, a line at column zero that is neither a header nor a comment. |
 | `indented line does not belong to any task` | An indented line after a column-zero comment that follows a body. |

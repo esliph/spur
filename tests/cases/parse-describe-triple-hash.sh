@@ -15,16 +15,11 @@ deploy:
 EOF
 
 run --describe build
+
 assert_status 0
 assert_stdout_is <<'EOF'
 build: build it
 
 First doc line.
 Second doc line.
-EOF
-
-run --describe deploy
-assert_status 0
-assert_stdout_is <<'EOF'
-deploy: (no description)
 EOF

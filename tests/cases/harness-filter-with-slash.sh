@@ -5,10 +5,9 @@
 fake_suite
 printf ':\n' >fake/tests/cases/a-one.sh
 
-capture "$shell_under_test" fake/tests/run.sh ../lib
-assert_status 64
-assert_stderr_has 'no test matches: ../lib'
-assert_stdout_lacks 'ok'
-
-capture "$shell_under_test" fake/tests/run.sh a/b
-assert_status 64
+for filter in ../lib a/b; do
+  capture "$shell_under_test" fake/tests/run.sh "$filter"
+  assert_status 64
+  assert_stderr_has "no test matches: $filter"
+  assert_stdout_lacks 'ok'
+done

@@ -1,37 +1,21 @@
 spurfile <<'EOF'
 db-reset: ## recreate the database
-  echo resetting
+  echo db-reset
 
 docker.build:
-  echo building
+  echo docker.build
 
 unit_test:
-  echo testing
+  echo unit_test
 
 step2:
-  echo stepping
+  echo step2
 EOF
 
-run db-reset
-assert_status 0
-assert_stdout_is <<'EOF'
-resetting
+for task in db-reset docker.build unit_test step2; do
+  run "$task"
+  assert_status 0
+  assert_stdout_is <<EOF
+$task
 EOF
-
-run docker.build
-assert_status 0
-assert_stdout_is <<'EOF'
-building
-EOF
-
-run unit_test
-assert_status 0
-assert_stdout_is <<'EOF'
-testing
-EOF
-
-run step2
-assert_status 0
-assert_stdout_is <<'EOF'
-stepping
-EOF
+done

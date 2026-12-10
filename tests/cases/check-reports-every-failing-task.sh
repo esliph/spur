@@ -11,6 +11,7 @@ third:
 EOF
 
 run --check
+
 assert_status 65
 assert_stderr_has "spur: run 'spur -n first' to see the assembled script"
 assert_stderr_has "spur: run 'spur -n second' to see the assembled script"

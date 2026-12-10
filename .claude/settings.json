@@ -1,0 +1,15 @@
+{
+  "enabledPlugins": {
+    "engineering@esliph": true,
+    "documentation@esliph": true,
+    "skill-design@esliph": true
+  },
+  "extraKnownMarketplaces": {
+    "esliph": {
+      "source": {
+        "source": "github",
+        "repo": "esliph/agent-plugins"
+      }
+    }
+  }
+}

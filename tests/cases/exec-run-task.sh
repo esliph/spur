@@ -6,6 +6,7 @@ greet:
 EOF
 
 run greet
+
 assert_status 0
 assert_stdout_is <<'EOF'
 hello world

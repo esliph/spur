@@ -10,6 +10,22 @@ section for the version, with the install instructions added.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-10
+
+### Changed
+
+- A body that indents one line with a tab and another with spaces is refused (65: `task body mixes tabs and spaces in its indentation`). Its lines share no indentation, so the dedent removed nothing and a heredoc terminator never reached column zero: the heredoc ran to the end of the task and the task exited 0. A body like that without a heredoc used to run, and now has to pick tabs or spaces.
+- A task name that starts with `-` is refused (65). The command line takes such a word for a runner flag, so the task could never be called.
+- A run started by a path (`./spur`, or a `spur` called from a task) starts one process fewer: the runner's path is made absolute without a subshell. Under Git Bash on Windows, a trivial run went from about 129 to 117 ms and a chain of five calls from about 539 to 467 ms.
+
+### Fixed
+
+- An exported `CDPATH` no longer redirects `-C DIR`, a relative `-f FILE` or a runner started by a relative path. It sent `-C sub` to a `sub` directory found through `CDPATH`, printed that path on stdout, and could leave `SPUR_BIN` holding two lines, which broke every chained call.
+- `spur -n <task>` works from inside that task's own chain: a dry run runs nothing, so the recursion guard no longer refuses it.
+- A task name given on the command line reaches the parser as typed: `spur 'a\tb'` no longer reports an unknown task `a<TAB>b`.
+- When awk fails, for instance when it is not on `PATH`, spur says so (`the parser failed: awk exited with status 127`) instead of printing an empty `spur:` line.
+- The reference shows how to write a heredoc in the preamble, where a `key: value` line at column zero would open a task.
+
 ## [0.3.1] - 2026-09-30
 
 ### Fixed
@@ -76,7 +92,8 @@ The scope is deliberate: spur runs tasks, it does not build software — no depe
 - Documentation: `README.md` as the user-facing contract (the language, the CLI, the exit codes, the make → spur mapping and the known limitations), `CONTRIBUTING.md` for the testing rules, and an MIT `LICENSE`.
 - A behavior suite of 48 cases under `tests/`, run by a dependency-free harness, plus CI running `shellcheck -s sh` and the suite under `sh`, `dash`, `bash` and busybox `ash`. Green on this tag.
 
-[Unreleased]: https://github.com/esliph/spur/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/esliph/spur/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/esliph/spur/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/esliph/spur/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/esliph/spur/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/esliph/spur/compare/v0.1.0...v0.2.0

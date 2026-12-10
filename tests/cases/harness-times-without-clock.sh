@@ -10,6 +10,7 @@ printf '#!/bin/sh\necho 1790332364\n' >bin/date
 chmod +x bin/date
 
 capture env PATH="$PWD/bin:$PATH" SPUR_TEST_TIMES=1 "$shell_under_test" fake/tests/run.sh
+
 assert_status 0
 assert_stderr_has 'timings unavailable'
 assert_stdout_is <<EOF

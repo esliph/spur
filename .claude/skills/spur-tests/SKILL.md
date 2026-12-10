@@ -259,7 +259,7 @@ first after a refactor that "changes nothing":
 | the runner expands nothing | `assembly-no-expansion-by-runner` |
 | dedent keeps a nested block's shape | `assembly-dedent`, `assembly-heredoc-in-body` |
 | one `sh -c`: stdin free, errors labelled `spur <task>` | `exec-stdin-is-free`, `exec-error-label` |
-| flags stop at the first non-`-` word, and do not group | `exec-argument-passthrough`, `cli-unknown-option` |
+| flags stop at the first non-`-` word, and do not group | `exec-argument-passthrough`, `cli-short-flags-not-grouped` |
 | recursion refused, repeated calls allowed | `chain-recursion-detected`, `chain-repeated-call-allowed` |
 
 When a change breaks one of these and the documents still promise it, the case

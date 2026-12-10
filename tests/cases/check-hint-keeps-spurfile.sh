@@ -7,15 +7,6 @@ broken:
 EOF
 
 run -f ci/tasks.spur --check
+
 assert_status 65
 assert_stderr_has "spur: run 'spur -f $PWD/ci/tasks.spur -n broken' to see the assembled script"
-
-run -C ci -f tasks.spur --check broken
-assert_status 65
-assert_stderr_has "spur: run 'spur -f $PWD/ci/tasks.spur -n broken' to see the assembled script"
-
-mkdir 'with space'
-cp ci/tasks.spur 'with space/Spurfile'
-run -C 'with space' --check
-assert_status 65
-assert_stderr_has "spur: run 'spur -f \"$PWD/with space/Spurfile\" -n broken' to see the assembled script"

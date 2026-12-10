@@ -9,15 +9,15 @@
 # the runner's environment, so any other name would overwrite a variable of
 # the same name the caller exported.
 
-SPUR_VERSION=0.3.1
-
-# --------------------------------------------------------------- diagnostics
+SPUR_VERSION=0.3.2
 
 # die CODE MESSAGE...
 die() {
   spur_code=$1
+
   shift
   printf 'spur: %s\n' "$*" >&2
+
   exit "$spur_code"
 }
 
@@ -53,21 +53,37 @@ A task's own exit code is propagated unchanged.
 EOF
 }
 
-# ------------------------------------------------------------------ locating
-
 # Paths are taken apart with parameter expansion rather than dirname and
 # basename, and results are left in globals rather than printed into a
 # command substitution: every process started here is paid on every run, and
 # again by every spur a task calls.
 
+# enter_dir DIR -- cd to DIR. A relative DIR gets "./", which keeps an
+# exported CDPATH from sending it elsewhere: spur cannot unset CDPATH, because
+# the task inherits it.
+enter_dir() {
+  case $1 in
+    /*) cd "$1" || return ;;
+    *) cd "./$1" || return ;;
+  esac
+}
+
 # abs_path FILE -- leaves the absolute path of FILE in the global
-# "spur_abs". The directory goes through cd, so it is resolved as before.
+# "spur_abs". The directory goes through cd, which resolves . and .. in it,
+# and back, without a subshell.
 abs_path() {
   case $1 in
-    */*) spur_abs=$(cd "${1%/*}/" && pwd) ;;
-    *) spur_abs=$PWD ;;
+    */*)
+      spur_back=$PWD
+
+      enter_dir "${1%/*}/" || die 66 "cannot enter ${1%/*}/"
+      spur_abs=$PWD/${1##*/}
+      cd "$spur_back" || die 66 "cannot enter $spur_back"
+      ;;
+    *)
+      spur_abs=$PWD/$1
+      ;;
   esac
-  spur_abs=$spur_abs/${1##*/}
 }
 
 # resolve_self -- leaves the absolute path of this script in SPUR_BIN. Must
@@ -84,6 +100,7 @@ resolve_self() {
         spur_abs=$PWD/$0
       else
         spur_self=$(command -v -- "$0" 2>/dev/null) || spur_self=$0
+
         case $spur_self in
           /*) spur_abs=$spur_self ;;
           *) abs_path "$spur_self" ;;
@@ -91,6 +108,7 @@ resolve_self() {
       fi
       ;;
   esac
+
   SPUR_BIN=$spur_abs
 }
 
@@ -98,23 +116,26 @@ resolve_self() {
 # current directory, in SPUR_FILE; returns 1 when there is none.
 find_spurfile() {
   spur_dir=$PWD
+
   while :; do
     if [ -f "$spur_dir/Spurfile" ]; then
       SPUR_FILE=$spur_dir/Spurfile
       return 0
     fi
+
     if [ -f "$spur_dir/spurfile" ]; then
       SPUR_FILE=$spur_dir/spurfile
       return 0
     fi
+
     spur_parent=${spur_dir%/*}
     spur_parent=${spur_parent:-/}
+
     [ "$spur_parent" = "$spur_dir" ] && return 1
+
     spur_dir=$spur_parent
   done
 }
-
-# ------------------------------------------------------------------- parsing
 
 # The Spurfile parser. Modes:
 #   list      one formatted line per task, under its ##@ section heading
@@ -132,170 +153,272 @@ find_spurfile() {
 # 67 unknown task), because /dev/stderr is not portable across awks.
 # shellcheck disable=SC2016  # awk source, deliberately not expanded by sh
 SPUR_PARSER='
-function err(msg) { printf "%s:%d: %s\n", file, NR, msg; failed = 1; exit 65 }
+function err_at(n, msg) { printf "%s:%d: %s\n", file, n, msg; failed = 1; exit 65 }
+function err(msg) { err_at(NR, msg) }
 function ws(s) { match(s, /^[ \t]*/); return substr(s, 1, RLENGTH) }
+
 function cprefix(a, b,   i, n) {
   n = length(a); if (length(b) < n) n = length(b)
+
   for (i = 1; i <= n; i++) if (substr(a, i, 1) != substr(b, i, 1)) return substr(a, 1, i - 1)
+
   return substr(a, 1, n)
 }
+
 # Edit distance counting a swap of two adjacent characters as one edit.
 function dist(a, b,   la, lb, i, j, c, v, d) {
   la = length(a); lb = length(b)
+
   for (i = 0; i <= la; i++) d[i, 0] = i
   for (j = 0; j <= lb; j++) d[0, j] = j
+
   for (i = 1; i <= la; i++) for (j = 1; j <= lb; j++) {
     c = (substr(a, i, 1) != substr(b, j, 1))
     v = d[i - 1, j - 1] + c
+
     if (d[i - 1, j] + 1 < v) v = d[i - 1, j] + 1
     if (d[i, j - 1] + 1 < v) v = d[i, j - 1] + 1
+
     if (i > 1 && j > 1 && substr(a, i, 1) == substr(b, j - 1, 1) &&
         substr(a, i - 1, 1) == substr(b, j, 1) && d[i - 2, j - 2] + 1 < v)
       v = d[i - 2, j - 2] + 1
+
     d[i, j] = v
   }
+
   return d[la, lb]
 }
-# Report an unknown "want", with up to three close task names: within a
-# third of its length in edits (none below three characters), or starting
-# with it. Closest first, then file order.
-function unknown(   w, lim, i, j, k, n, best, out, cand, cd, used) {
-  printf "unknown task: %s\n", want
-  w = tolower(want); lim = int(length(w) / 3)
+
+# The tasks close to w, in cand[1..n], with the distance of task i in cd[i]:
+# within lim edits, or starting with w when it has two characters or more.
+# Returns n.
+function candidates(w, lim, cand, cd,   i, k, n) {
   n = 0
+
   for (i = 1; i <= nt; i++) {
     k = dist(w, tolower(tname[i]))
+
     if (k <= lim || (length(w) >= 2 && index(tolower(tname[i]), w) == 1)) {
       cand[++n] = i; cd[i] = k
     }
   }
+
+  return n
+}
+
+# Up to three of the n candidates, closest first, then file order, joined by
+# commas.
+function closest(cand, cd, n,   k, j, best, out, used) {
   out = ""
+
   for (k = 1; k <= 3; k++) {
     best = 0
+
     for (j = 1; j <= n; j++)
       if (!(cand[j] in used) && (best == 0 || cd[cand[j]] < cd[best])) best = cand[j]
+
     if (best == 0) break
+
     used[best] = 1
     out = out (out == "" ? "" : ", ") tname[best]
   }
+
+  return out
+}
+
+# Report an unknown "want", with up to three close task names: within a
+# third of its length in edits (none below three characters), or starting
+# with it.
+function unknown(   w, n, out, cand, cd) {
+  printf "unknown task: %s\n", want
+
+  w = tolower(want)
+  n = candidates(w, int(length(w) / 3), cand, cd)
+  out = closest(cand, cd, n)
+
   if (out != "") printf "did you mean: %s?\n", out
+
   exit 67
 }
+
+# Keep in ind[t] the leading whitespace common to the non-blank lines of task
+# t so far, given the next one, w. tight[t] stays 1 while some line is
+# indented by exactly ind[t]: only then does the dedent bring a line (a
+# heredoc terminator) to column zero.
+function track_indent(t, w,   p) {
+  if (!(t in ind)) { ind[t] = w; tight[t] = 1; return }
+
+  p = cprefix(ind[t], w)
+
+  if (p != ind[t]) { ind[t] = p; tight[t] = 0 }
+  if (w == p) tight[t] = 1
+}
+
 # Dedent the body of task t into out[] after the lines already there:
 # trailing blank lines dropped, the common leading whitespace removed, and
 # blank lines emptied.
-function dedent(t,   nb, i, pfx, first, n) {
+function dedent(t,   nb, i, n) {
   nb = bn[t]
+
   while (nb > 0 && body[t, nb] ~ /^[ \t]*$/) nb--
-  pfx = ""; first = 1
-  for (i = 1; i <= nb; i++) {
-    if (body[t, i] ~ /^[ \t]*$/) continue
-    if (first) { pfx = ws(body[t, i]); first = 0 }
-    else pfx = cprefix(pfx, ws(body[t, i]))
-  }
-  n = length(pfx)
+
+  n = length(ind[t])
+
   for (i = 1; i <= nb; i++) {
     if (body[t, i] ~ /^[ \t]*$/) out[++no] = ""
     else out[++no] = substr(body[t, i], n + 1)
   }
 }
-BEGIN { started = 0; in_body = 0; capturing = 0; found = 0; npre = 0; nt = 0; ns = 0; nd = 0; dend = -1; maxlen = 0; cursec = "Tasks" }
+
+BEGIN { want = ENVIRON["spur_want"]; file = ENVIRON["spur_file_name"]; started = 0; in_body = 0; capturing = 0; found = 0; npre = 0; nt = 0; ns = 0; nd = 0; dend = -1; maxlen = 0; cursec = "Tasks" }
+
+function blank_line(line) {
+  if (in_body) { if (capturing) body[nt, ++bn[nt]] = line }
+  else if (!started) pre[++npre] = line
+}
+
+function indented_line(line) {
+  if (in_body) { track_indent(nt, ws(line)); if (capturing) body[nt, ++bn[nt]] = line; return }
+  if (!started) { pre[++npre] = line; return }
+
+  err("indented line does not belong to any task")
+}
+
+function section_line(line) {
+  cursec = substr(line, 4); sub(/^[ \t]+/, "", cursec); sub(/[ \t]+$/, "", cursec)
+  if (cursec == "") cursec = "Tasks"
+}
+
+# A ## line starts a new block unless it follows the previous one.
+function doc_line(line,   t) {
+  if (dend != NR - 1) nd = 0
+
+  t = substr(line, 3); sub(/^ /, "", t)
+  doc[++nd] = t; dend = NR
+}
+
+function comment_line(line) {
+  in_body = 0; capturing = 0
+  if (!started) pre[++npre] = line
+}
+
+function header_line(line,   colon, name, rest, h, lead, desc, i) {
+  colon = index(line, ":")
+  name = substr(line, 1, colon - 1)
+  rest = substr(line, colon + 1)
+  h = index(rest, "##")
+
+  if (h > 0) { lead = substr(rest, 1, h - 1); desc = substr(rest, h + 2) }
+  else { lead = rest; desc = "" }
+
+  if (name ~ /^-/) err("task name cannot start with a dash: " name)
+  if (lead ~ /[^ \t]/) err("task header takes no prerequisites: " name)
+
+  sub(/^[ \t]+/, "", desc); sub(/[ \t]+$/, "", desc)
+
+  if (name in seen) err("duplicate task: " name)
+
+  seen[name] = 1
+  tname[++nt] = name; tdesc[nt] = desc; tsec[nt] = cursec; tline[nt] = NR
+  if (length(name) > maxlen) maxlen = length(name)
+  started = 1; in_body = 1
+  capturing = (mode == "sections" && (want == "" || name == want))
+  if (capturing) { found = 1; sel[++ns] = nt; bn[nt] = 0 }
+
+  if (mode == "describe" && name == want) {
+    found = 1; wdesc = desc; wnd = 0
+    if (dend == NR - 1) for (i = 1; i <= nd; i++) wdoc[++wnd] = doc[i]
+  }
+}
+
 {
   line = $0
+
   sub(/\r$/, "", line)
-  if (line ~ /^[ \t]*$/) {
-    if (in_body) { if (capturing) body[nt, ++bn[nt]] = line }
-    else if (!started) pre[++npre] = line
-    next
-  }
-  if (line ~ /^[ \t]/) {
-    if (in_body) { if (capturing) body[nt, ++bn[nt]] = line; next }
-    if (!started) { pre[++npre] = line; next }
-    err("indented line does not belong to any task")
-  }
-  if (line ~ /^##@/) {
-    cursec = substr(line, 4); sub(/^[ \t]+/, "", cursec); sub(/[ \t]+$/, "", cursec)
-    if (cursec == "") cursec = "Tasks"
-  }
-  if (line ~ /^##([^#@]|$)/) {
-    if (dend != NR - 1) nd = 0
-    t = substr(line, 3); sub(/^ /, "", t)
-    doc[++nd] = t; dend = NR
-  }
-  if (line ~ /^#/) { in_body = 0; capturing = 0; if (!started) pre[++npre] = line; next }
-  if (line ~ /^[A-Za-z0-9_.-]+:/) {
-    colon = index(line, ":")
-    name = substr(line, 1, colon - 1)
-    rest = substr(line, colon + 1)
-    h = index(rest, "##")
-    if (h > 0) { lead = substr(rest, 1, h - 1); desc = substr(rest, h + 2) }
-    else { lead = rest; desc = "" }
-    if (lead ~ /[^ \t]/) err("task header takes no prerequisites: " name)
-    sub(/^[ \t]+/, "", desc); sub(/[ \t]+$/, "", desc)
-    if (name in seen) err("duplicate task: " name)
-    seen[name] = 1
-    tname[++nt] = name; tdesc[nt] = desc; tsec[nt] = cursec
-    if (length(name) > maxlen) maxlen = length(name)
-    started = 1; in_body = 1
-    capturing = (mode == "sections" && (want == "" || name == want))
-    if (capturing) { found = 1; sel[++ns] = nt; bn[nt] = 0 }
-    if (mode == "describe" && name == want) {
-      found = 1; wdesc = desc; wnd = 0
-      if (dend == NR - 1) for (i = 1; i <= nd; i++) wdoc[++wnd] = doc[i]
-    }
-    next
-  }
+
+  if (line ~ /^[ \t]*$/) { blank_line(line); next }
+  if (line ~ /^[ \t]/) { indented_line(line); next }
+  if (line ~ /^##@/) section_line(line)
+  if (line ~ /^##([^#@]|$)/) doc_line(line)
+  if (line ~ /^#/) { comment_line(line); next }
+  if (line ~ /^[A-Za-z0-9_.-]+:/) { header_line(line); next }
   if (!started) { pre[++npre] = line; next }
+
   err("syntax error: expected a task header")
 }
+
 END {
   if (failed) exit 65
+
+  for (i = 1; i <= nt; i++)
+    if ((i in ind) && !tight[i]) err_at(tline[i], "task body mixes tabs and spaces in its indentation: " tname[i])
+
   if (mode == "list") {
     fmt = "  %-" (maxlen + 3) "s%s\n"
+
     for (i = 1; i <= nt; i++) {
       if (i > 1 && tsec[i] != tsec[i - 1]) printf "\n"
       if (i == 1 || tsec[i] != tsec[i - 1]) print tsec[i]
+
       if (tdesc[i] == "") printf "  %s\n", tname[i]
       else printf fmt, tname[i], tdesc[i]
     }
+
     exit 0
   }
+
   if (mode == "names") {
     for (i = 1; i <= nt; i++) print tname[i]
     exit 0
   }
+
   if (mode == "describe") {
     if (!found) unknown()
+
     first = 1
+
     while (first <= wnd && wdoc[first] ~ /^[ \t]*$/) first++
+
     if (wdesc != "") print want ": " wdesc
     else if (first > wnd) print want ": (no description)"
     else print want
+
     if (first <= wnd) print ""
     for (i = first; i <= wnd; i++) print wdoc[i]
+
     exit 0
   }
+
   if (mode == "sections") {
     if (want != "" && !found) unknown()
+
     while (npre > 0 && pre[npre] == "") npre--
+
     # out[] holds every line to print, the preamble first; the body of the
     # j-th selected task is out[st[j]] up to, not including, out[st[j + 1]].
     no = 0
+
     for (i = 1; i <= npre; i++) out[++no] = pre[i]
     for (j = 1; j <= ns; j++) { st[j] = no + 1; dedent(sel[j]) }
     st[ns + 1] = no + 1
+
     mark = "#spur"
+
     do {
       clash = 0
+
       for (i = 1; i <= no && !clash; i++) if (index(out[i], mark) == 1) clash = 1
       if (clash) mark = mark "-"
     } while (clash)
+
     print mark
     for (i = 1; i <= npre; i++) print out[i]
+
     for (j = 1; j <= ns; j++) {
       print mark " " tname[sel[j]]
       for (i = st[j]; i < st[j + 1]; i++) print out[i]
     }
+
     exit 0
   }
 }
@@ -305,36 +428,45 @@ SPUR_PARSER_OUT=
 
 # run_parser MODE WANT -- leaves the parser output in SPUR_PARSER_OUT and
 # returns the parser exit status. Must stay a function, never a command
-# substitution, so that the caller can exit on failure.
+# substitution, so that the caller can exit on failure. WANT and the file
+# name reach awk through its environment, because -v would turn a backslash
+# in them into an escape.
 run_parser() {
   SPUR_PARSER_OUT=$(
-    awk -v mode="$1" -v want="$2" -v file="${SPUR_FILE##*/}" \
-      "$SPUR_PARSER" "$SPUR_FILE"
+    spur_want=$2 spur_file_name=${SPUR_FILE##*/} \
+      awk -v mode="$1" "$SPUR_PARSER" "$SPUR_FILE"
   )
 }
 
-# parser_error STATUS -- report SPUR_PARSER_OUT and exit.
+# parser_error STATUS -- report SPUR_PARSER_OUT and exit. Any status but 65
+# and 67 comes from awk itself, and the output then holds no diagnostic.
 parser_error() {
+  case $1 in
+    65 | 67) ;;
+    *) die "$1" "the parser failed: awk exited with status $1" ;;
+  esac
+
   printf '%s\n' "$SPUR_PARSER_OUT" | while IFS= read -r spur_line; do
     printf 'spur: %s\n' "$spur_line"
   done >&2
+
   if [ "$1" -eq 67 ]; then
     printf "spur: run '%s --list' to see the available tasks\n" "$SPUR_HINT" >&2
   fi
+
   exit "$1"
 }
 
 list_tasks() {
   run_parser list "" || parser_error $?
   printf 'Spurfile: %s\n\n' "$SPUR_FILE"
+
   if [ -n "$SPUR_PARSER_OUT" ]; then
     printf '%s\n' "$SPUR_PARSER_OUT"
   else
     printf '  (no tasks defined)\n'
   fi
 }
-
-# ----------------------------------------------------------- argument parsing
 
 spur_file_opt=
 spur_chdir_opt=
@@ -349,11 +481,13 @@ while [ $# -gt 0 ]; do
   case $1 in
     -f)
       [ $# -ge 2 ] || die 64 "option -f requires an argument"
+
       spur_file_opt=$2
       shift 2
       ;;
     -C)
       [ $# -ge 2 ] || die 64 "option -C requires an argument"
+
       spur_chdir_opt=$2
       shift 2
       ;;
@@ -405,21 +539,25 @@ spur_mode=
 spur_seen=$spur_list_opt$spur_dry_opt$spur_trace_opt
 spur_flags='-l, -n'
 spur_last=-x
+
 for spur_m in check names describe; do
   case $spur_m in
     check) spur_on=$spur_check_opt ;;
     names) spur_on=$spur_names_opt ;;
     describe) spur_on=$spur_describe_opt ;;
   esac
+
   if [ -n "$spur_on" ]; then
     spur_mode=$spur_m
     spur_conflict=$spur_seen
     spur_others="$spur_flags or $spur_last"
   fi
+
   spur_seen=$spur_seen$spur_on
   spur_flags="$spur_flags, $spur_last"
   spur_last=--$spur_m
 done
+
 if [ -n "$spur_mode" ] && [ -n "$spur_conflict" ]; then
   die 64 "--$spur_mode cannot be combined with $spur_others"
 fi
@@ -431,17 +569,16 @@ else
   spur_task=
 fi
 
-# ---------------------------------------------------------------------- setup
-
 resolve_self
 SPUR_INVOCATION_DIR=$PWD
 
 if [ -n "$spur_chdir_opt" ]; then
-  cd "$spur_chdir_opt" || die 64 "cannot change directory: $spur_chdir_opt"
+  enter_dir "$spur_chdir_opt" || die 64 "cannot change directory: $spur_chdir_opt"
 fi
 
 if [ -n "$spur_file_opt" ]; then
   [ -f "$spur_file_opt" ] || die 66 "$spur_file_opt: no such file"
+
   abs_path "$spur_file_opt"
   SPUR_FILE=$spur_abs
 else
@@ -452,19 +589,19 @@ fi
 # SPUR_FILE is absolute, so it has a slash; a Spurfile at / leaves "".
 SPUR_ROOT=${SPUR_FILE%/*}
 SPUR_ROOT=${SPUR_ROOT:-/}
+
 cd "$SPUR_ROOT" || die 66 "cannot enter $SPUR_ROOT"
 
 # The command the hints tell the user to run. With -f or -C it names the
 # Spurfile, so that it finds the same one from wherever it is typed.
 SPUR_HINT=spur
+
 if [ -n "$spur_file_opt$spur_chdir_opt" ]; then
   case $SPUR_FILE in
     *[!A-Za-z0-9_./+-]*) SPUR_HINT="spur -f \"$SPUR_FILE\"" ;;
     *) SPUR_HINT="spur -f $SPUR_FILE" ;;
   esac
 fi
-
-# ------------------------------------------------------------------ assembly
 
 # shellcheck disable=SC2016  # the prelude is literal text for the task shell
 SPUR_PRELUDE='set -e
@@ -486,11 +623,13 @@ spur_body=
 # pattern, so nothing in the Spurfile is ever matched or expanded.
 load_sections() {
   run_parser sections "$1" || parser_error $?
+
   spur_mark=${SPUR_PARSER_OUT%%"$SPUR_NL"*}
   spur_sep=$SPUR_NL$spur_mark' '
   spur_sections=${SPUR_PARSER_OUT#"$spur_mark"}
   spur_preamble=${spur_sections%%"$spur_sep"*}
   spur_preamble=${spur_preamble#"$SPUR_NL"}
+
   case $spur_sections in
     *"$spur_sep"*) spur_sections=${spur_sections#*"$spur_sep"} ;;
     *) spur_sections= ;;
@@ -501,10 +640,12 @@ load_sections() {
 # in "spur_name" and its body in "spur_body". Returns 1 when none is left.
 next_section() {
   [ -n "$spur_sections" ] || return 1
+
   spur_body=${spur_sections%%"$spur_sep"*}
   spur_name=${spur_body%%"$SPUR_NL"*}
   spur_body=${spur_body#"$spur_name"}
   spur_body=${spur_body#"$SPUR_NL"}
+
   case $spur_sections in
     *"$spur_sep"*) spur_sections=${spur_sections#*"$spur_sep"} ;;
     *) spur_sections= ;;
@@ -516,7 +657,9 @@ next_section() {
 # Needs load_sections first.
 build_head() {
   spur_head=$SPUR_PRELUDE
+
   [ -z "$spur_preamble" ] || spur_head=$spur_head$SPUR_NL$spur_preamble
+
   if [ -n "$spur_trace_opt" ]; then
     spur_head=$spur_head$SPUR_NL"PS4='\$ '"$SPUR_NL'set -x'
   fi
@@ -537,13 +680,12 @@ build_script() {
 sh_check() {
   sh -n -c "$2" "$1" || return 1
   case $2 in *'<<'*) ;; *) return 0 ;; esac
+
   if sh -n -c "$2$SPUR_NL)" "$1" 2>/dev/null; then
     printf '%s: here-document not terminated\n' "$1" >&2
     return 1
   fi
 }
-
-# ------------------------------------------------------------------ checking
 
 spur_check_failed=
 
@@ -551,10 +693,24 @@ spur_check_failed=
 # took.
 check_task() {
   build_script
+
   if ! sh_check "spur $spur_name" "$spur_script"; then
     printf "spur: run '%s -n %s' to see the assembled script\n" "$SPUR_HINT" "$spur_name" >&2
     spur_check_failed=1
   fi
+}
+
+# stack_frame -- sets spur_frame to this run's frame of SPUR_STACK, one line:
+# the task name, a space, and the Spurfile's physical path, so that a task of
+# the same name in another Spurfile is not taken for a recursion, and a
+# symlink does not hide one. A task name has no space, so the first one ends
+# it. The directory goes through cd -P rather than pwd -P, which would need a
+# subshell.
+stack_frame() {
+  cd -P . || die 66 "cannot enter $SPUR_ROOT"
+  spur_frame="$spur_task $PWD/${SPUR_FILE##*/}"
+
+  cd "$SPUR_ROOT" || die 66 "cannot enter $SPUR_ROOT"
 }
 
 # check_tasks [TASK] -- check the preamble on its own first, so that a broken
@@ -565,9 +721,11 @@ check_tasks() {
   load_sections "$1"
   build_head
   sh_check "spur (preamble)" "$spur_head" || exit 65
+
   while next_section; do
     check_task
   done
+
   [ -z "$spur_check_failed" ] || exit 65
 }
 
@@ -576,22 +734,21 @@ if [ -n "$spur_check_opt" ]; then
   exit 0
 fi
 
-# ----------------------------------------------------------------- listing
-
 # --names is the machine-readable list: bare names, and nothing at all when
 # there are no tasks, so that completions and loops need no parsing.
 if [ -n "$spur_names_opt" ]; then
   run_parser names "" || parser_error $?
   [ -z "$SPUR_PARSER_OUT" ] || printf '%s\n' "$SPUR_PARSER_OUT"
+
   exit 0
 fi
 
-# --describe is the long help of one task: its header description, then the
-# ## block right above its header. It runs nothing.
 if [ -n "$spur_describe_opt" ]; then
   [ -n "$spur_task" ] || die 64 "no task given"
+
   run_parser describe "$spur_task" || parser_error $?
   printf '%s\n' "$SPUR_PARSER_OUT"
+
   exit 0
 fi
 
@@ -599,49 +756,43 @@ if [ -n "$spur_list_opt" ] || [ -z "$spur_task" ]; then
   if [ -z "$spur_task" ] && { [ -n "$spur_dry_opt" ] || [ -n "$spur_trace_opt" ]; }; then
     die 64 "no task given"
   fi
+
   list_tasks
+
   exit 0
 fi
-
-# ---------------------------------------------------------------- execution
-
-SPUR_TASK=$spur_task
-
-# A frame of SPUR_STACK is one line: the task name, a space, and the
-# Spurfile's physical path, so that a task of the same name in another
-# Spurfile is not taken for a recursion, and a symlink does not hide one. A
-# task name has no space, so the first one ends it. The directory goes
-# through cd -P rather than pwd -P, which would need a subshell.
-cd -P . || die 66 "cannot enter $SPUR_ROOT"
-spur_frame="$spur_task $PWD/${SPUR_FILE##*/}"
-cd "$SPUR_ROOT" || die 66 "cannot enter $SPUR_ROOT"
-spur_nl='
-'
-
-case "$spur_nl${SPUR_STACK:-}$spur_nl" in
-  *"$spur_nl$spur_frame$spur_nl"*)
-    spur_chain=
-    spur_rest=$SPUR_STACK$spur_nl
-    while [ -n "$spur_rest" ]; do
-      spur_line=${spur_rest%%"$spur_nl"*}
-      spur_rest=${spur_rest#*"$spur_nl"}
-      spur_chain="$spur_chain${spur_line%% *} -> "
-    done
-    die 68 "recursion detected: $spur_chain$spur_task"
-    ;;
-esac
 
 load_sections "$spur_task"
 build_head
 next_section
 build_script
 
+# A dry run runs nothing, so it is not a recursion: it exits before the guard.
 if [ -n "$spur_dry_opt" ]; then
   printf '%s\n' "$spur_script"
   exit 0
 fi
 
-SPUR_STACK=${SPUR_STACK:+$SPUR_STACK$spur_nl}$spur_frame
+SPUR_TASK=$spur_task
+
+stack_frame
+
+case "$SPUR_NL${SPUR_STACK:-}$SPUR_NL" in
+  *"$SPUR_NL$spur_frame$SPUR_NL"*)
+    spur_chain=
+    spur_rest=$SPUR_STACK$SPUR_NL
+
+    while [ -n "$spur_rest" ]; do
+      spur_line=${spur_rest%%"$SPUR_NL"*}
+      spur_chain="$spur_chain${spur_line%% *} -> "
+      spur_rest=${spur_rest#*"$SPUR_NL"}
+    done
+
+    die 68 "recursion detected: $spur_chain$spur_task"
+    ;;
+esac
+
+SPUR_STACK=${SPUR_STACK:+$SPUR_STACK$SPUR_NL}$spur_frame
 export SPUR_BIN SPUR_ROOT SPUR_INVOCATION_DIR SPUR_TASK SPUR_STACK
 
 exec sh -c "$spur_script" "spur $spur_task" "$@"

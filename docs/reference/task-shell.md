@@ -90,6 +90,8 @@ spur: recursion detected: loop-a -> loop-b -> loop-a
   matches its target.
 - A task with the same name in another Spurfile is another task:
   `install` may call `spur -C sub install`.
+- A dry run, `spur -n TASK`, runs nothing and is always allowed, even for a
+  task in the chain.
 
 ## Environment variables
 

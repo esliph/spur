@@ -66,6 +66,9 @@ Rules:
 4. spur changes to the directory that holds the Spurfile. Every task runs
    there, and `SPUR_ROOT` holds its path.
 
+A relative DIR or FILE is relative to the current directory. An exported
+`CDPATH` does not change that, and the task still inherits it.
+
 A `spur` call inside a task searches again, from the task's current
 directory at the time of the call. It does not inherit `-f` or `-C`.
 

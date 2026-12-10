@@ -17,6 +17,7 @@ The exit status of `spur` and the messages it prints.
 | 66 | No Spurfile found, the file given to `-f` does not exist, or the Spurfile's directory cannot be entered. |
 | 67 | Unknown task. |
 | 68 | Recursion detected. |
+| *awk's* | awk itself failed, for instance because it is not on `PATH` (127). |
 
 A task may itself exit with a code from 64 to 68. The caller then sees the
 same code as for a runner error.
@@ -40,6 +41,7 @@ Runner messages go to stderr, one per line, prefixed with `spur: `.
 | 66 | `cannot enter DIR` |
 | 67 | `unknown task: NAME`, then the suggestions and a hint |
 | 68 | `recursion detected: TASK -> TASK -> ...` |
+| *awk's* | `the parser failed: awk exited with status N` |
 
 Errors from the task shell are the shell's own messages, labelled
 `spur TASK` ([format](task-shell.md#how-the-script-runs)).

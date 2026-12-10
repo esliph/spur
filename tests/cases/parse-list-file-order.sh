@@ -7,6 +7,7 @@ alpha: ## first alphabetically, last in the file
 EOF
 
 run
+
 assert_status 0
 assert_stdout_is <<EOF
 Spurfile: $PWD/Spurfile

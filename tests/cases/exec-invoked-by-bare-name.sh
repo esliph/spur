@@ -10,14 +10,14 @@ build:
 deps:
   echo installing deps
 EOF
-
 cp "$runner" ./spur
 mkdir decoy
 printf '#!/bin/sh\necho decoy\n' >decoy/spur
 chmod +x decoy/spur
-
 base=$PWD
+
 capture env PATH="$PWD/decoy:$PATH" "$shell_under_test" spur build
+
 assert_status 0
 assert_stdout_is <<EOF
 $base/spur

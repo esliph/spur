@@ -7,5 +7,6 @@ build:
 EOF
 
 run -f ci/tasks.spur nope
+
 assert_status 67
 assert_stderr_has "spur: run 'spur -f $PWD/ci/tasks.spur --list' to see the available tasks"

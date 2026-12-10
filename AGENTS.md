@@ -72,8 +72,10 @@ The runner is four sequential stages inside one file, in this order:
   bug (`tests/cases/assembly-no-expansion-by-runner.sh`).
 - **Dedent** strips the longest common leading-whitespace prefix of the
   body's non-blank lines (`cprefix`), so nested `if`/`for`/heredocs keep
-  their shape. Blank lines inside a body belong to it; only content at column
-  zero ends it.
+  their shape. The parser tracks that prefix while it reads (`track_indent`)
+  and refuses a body where no line sits exactly at it: mixed tabs and
+  spaces, which would leave a heredoc terminator off column zero. Blank
+  lines inside a body belong to it; only content at column zero ends it.
 - **Flag/argument split.** The first word not starting with `-` is the task
   name; everything after it is the task's, untouched. Short flags are not
   groupable on purpose.
@@ -87,7 +89,7 @@ The runner is four sequential stages inside one file, in this order:
 - **Exported environment:** `SPUR_BIN`, `SPUR_ROOT` (= task working dir),
   `SPUR_INVOCATION_DIR`, `SPUR_TASK`, `SPUR_STACK`.
 - **Runner variables start with `spur_` or `SPUR_`**, loop variables and
-  function temporaries included (`exec-caller-environment-kept` scans the
+  function temporaries included (`exec-runner-variables-namespaced` scans the
   runner for stray names).
 - **No new processes.** The runner may start `sh`, `awk` and `cat` only
   (`exec-minimal-path`).

@@ -18,7 +18,7 @@ other files; a spur task can call it.
 | make | spur |
 | --- | --- |
 | `make TARGET` | `spur TASK` |
-| recipe lines indented with a tab | body lines indented with spaces or a tab |
+| recipe lines indented with a tab | body lines indented with spaces or a tab, not both in one task |
 | one shell per recipe line | one shell for the whole body: `cd` and variables persist |
 | `$$var`, `$$(cmd)` | `$var`, `$(cmd)` |
 | `$(VAR)` for a make variable | `$VAR`, set in the preamble |

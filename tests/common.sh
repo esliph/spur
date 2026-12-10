@@ -10,17 +10,24 @@
 select_names() {
   names=
   count=0
+
   case $2 in */*) return 0 ;; esac # a filter is a name, never a path
+
   if [ -n "$2" ] && [ "$2" != "${3:-}" ] && [ -f "$1/$2.sh" ]; then
     names=$2
     count=1
+
     return 0
   fi
+
   for f in "$1"/*.sh; do
     [ -f "$f" ] || continue # an empty DIR leaves the pattern itself
+
     n=${f##*/}
     n=${n%.sh}
+
     [ "$n" != "${3:-}" ] || continue
+
     case $n in
       *"$2"*)
         names=${names:+$names }$n
@@ -35,6 +42,7 @@ select_names() {
 # of its own, where a relative one would name something else.
 work_dir() {
   workdir=${SPUR_TEST_TMPDIR:-/tmp}/$1.$$
+
   case $workdir in
     /*) ;;
     *) workdir=$PWD/$workdir ;;
@@ -59,6 +67,7 @@ positive_int() {
 detect_clock() {
   clock=
   _now=$(date +%s%N 2>/dev/null)
+
   case $_now in
     '' | *[!0-9]*) ;;
     *) [ "${#_now}" -lt 19 ] || clock=1 ;;

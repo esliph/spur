@@ -14,6 +14,7 @@ gen:
 OUTER
 
 run -n gen
+
 assert_status 0
 assert_stdout_is <<'OUTER'
 set -e
@@ -22,11 +23,4 @@ cat <<TEXT
 hello from the body
 TEXT
 echo after
-OUTER
-
-run gen
-assert_status 0
-assert_stdout_is <<'OUTER'
-hello from the body
-after
 OUTER

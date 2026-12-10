@@ -3,6 +3,7 @@
 printf 'nested:\n\tif true; then\n\t  echo inner\n\tfi\n' >Spurfile
 
 run -n nested
+
 assert_status 0
 assert_stdout_is <<'EOF'
 set -e

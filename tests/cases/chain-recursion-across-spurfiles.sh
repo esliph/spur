@@ -2,7 +2,6 @@ spurfile <<'EOF'
 a:
   spur -C sub b
 EOF
-
 mkdir sub
 cat > sub/Spurfile <<'EOF'
 b:
@@ -10,5 +9,6 @@ b:
 EOF
 
 run a
+
 assert_status 68
 assert_stderr_has 'spur: recursion detected: a -> b -> a'
