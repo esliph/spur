@@ -9,7 +9,7 @@
 # the runner's environment, so any other name would overwrite a variable of
 # the same name the caller exported.
 
-SPUR_VERSION=0.3.1
+SPUR_VERSION=0.3.2
 
 # die CODE MESSAGE...
 die() {

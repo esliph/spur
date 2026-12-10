@@ -59,7 +59,7 @@ Check it:
 
 ```console
 $ spur -v
-spur 0.3.1
+spur 0.3.2
 ```
 
 To pin a version, replace `master` with a
